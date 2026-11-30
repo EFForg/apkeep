@@ -91,13 +91,17 @@ pub async fn download_apps(
             let mp_log = Rc::clone(&mp);
 
             async move {
-                if app_version.is_none() {
-                    mp_log.suspend(|| println!("Downloading {} from Google Play...", app_id));
+                if let Ok(version_code) = app_version.as_deref().map(|v| parse_version_code(v).ok_or(())).transpose() {
+                    let app_string = match version_code {
+                        Some(version_code) => format!("{}@{}", app_id, version_code),
+                        None => app_id.clone(),
+                    };
+                    mp_log.suspend(|| println!("Downloading {} from Google Play...", app_string));
                     if sleep_duration > 0 {
                         sleep(TokioDuration::from_millis(sleep_duration)).await;
                     }
-                    match gpa.download(&app_id, None, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl1))).await {
-                        Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_id)),
+                    match gpa.download(&app_id, version_code, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl1))).await {
+                        Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_string)),
                         Err(err) if matches!(err.kind(), GpapiErrorKind::FileExists) => {
                             mp_log.println(format!("File already exists for {}. Skipping...", app_id)).unwrap();
                         }
@@ -105,21 +109,21 @@ pub async fn download_apps(
                             mp_log.println(format!("Split APK directory already exists for {}. Skipping...", app_id)).unwrap();
                         }
                         Err(err) if matches!(err.kind(), GpapiErrorKind::InvalidApp) => {
-                            mp_log.println(format!("Invalid app response for {}. Skipping...", app_id)).unwrap();
+                            mp_log.println(format!("Invalid app response for {}. Skipping...", app_string)).unwrap();
                         }
                         Err(err) if matches!(err.kind(), GpapiErrorKind::PermissionDenied) => {
-                            mp_log.println(format!("Permission denied when attempting to write file for {}. Skipping...", app_id)).unwrap();
+                            mp_log.println(format!("Permission denied when attempting to write file for {}. Skipping...", app_string)).unwrap();
                         }
                         Err(_) => {
-                            mp_log.println(format!("An error has occurred attempting to download {}.  Retry #1...", app_id)).unwrap();
-                            match gpa.download(&app_id, None, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl2))).await {
-                                Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_id)),
+                            mp_log.println(format!("An error has occurred attempting to download {}.  Retry #1...", app_string)).unwrap();
+                            match gpa.download(&app_id, version_code, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl2))).await {
+                                Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_string)),
                                 Err(_) => {
-                                    mp_log.println(format!("An error has occurred attempting to download {}.  Retry #2...", app_id)).unwrap();
-                                    match gpa.download(&app_id, None, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl3))).await {
-                                        Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_id)),
+                                    mp_log.println(format!("An error has occurred attempting to download {}.  Retry #2...", app_string)).unwrap();
+                                    match gpa.download(&app_id, version_code, split_apk, include_dex_metadata, include_additional_files, Path::new(outpath), Some(&progress_wrapper(mp_dl3))).await {
+                                        Ok(_) => mp_log.suspend(|| println!("{} downloaded successfully!", app_string)),
                                         Err(_) => {
-                                            mp_log.println(format!("An error has occurred attempting to download {}. Skipping...", app_id)).unwrap();
+                                            mp_log.println(format!("An error has occurred attempting to download {}. Skipping...", app_string)).unwrap();
                                         }
                                     }
                                 }
@@ -127,11 +131,16 @@ pub async fn download_apps(
                         }
                     }
                 } else {
-                    mp_log.println(format!("Specific versions can not be downloaded from Google Play ({}@{}). Skipping...", app_id, app_version.unwrap())).unwrap();
+                    mp_log.println(format!("Google Play versions must be numeric version codes ({}@{}). Skipping...", app_id, app_version.unwrap())).unwrap();
                 }
             }
         })
     ).buffer_unordered(parallel).collect::<Vec<()>>().await;
+}
+
+/// Parse a Google Play version code, which must be a positive integer
+fn parse_version_code(version: &str) -> Option<i64> {
+    version.trim().parse::<i64>().ok().filter(|version_code| *version_code > 0)
 }
 
 pub async fn request_aas_token(
@@ -160,6 +169,7 @@ pub fn list_versions(apps: Vec<(String, Option<String>)>) {
     for app in apps {
         let (app_id, _) = app;
         println!("Versions available for {} on Google Play:", app_id);
-        println!("| Google Play does not make old versions of apps available.");
+        println!("| Google Play does not list the versions it has available.");
+        println!("| To download a specific version, pass its version code: {}@<version_code>", app_id);
     }
 }

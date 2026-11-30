@@ -62,6 +62,19 @@ To download a region-locked app you first need to bind it to your account by dow
 After the first download, you can download the app from any region.
 
 
+## Downloading a specific version
+
+To download a specific version, append its version code (the integer `versionCode`, not the version name) to the app ID:
+
+```shell
+apkeep -a com.instagram.android@123456789 -d google-play -e 'someone@gmail.com' -t some_aas_token .
+```
+
+Google Play does not list the versions it has available, so you need to know the version code beforehand. Older versions are not always available; if Google Play does not serve the requested version, the download will fail with an `Invalid app response` error.
+The file is saved under the same name as the latest version (`com.instagram.android.apk`), so download each version into its own directory if you want to keep more than one.
+
+## Download options
+
 This option attempts to download a split APK if available, and falls back to the full APK:
 
 ```shell
