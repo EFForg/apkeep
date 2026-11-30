@@ -60,11 +60,17 @@
 //!
 //! You can also download from APKPure, but this should be used *only* for research purposes. Please see the [`USAGE-apkpure.md`](USAGE-apkpure.md) document.
 //!
-//! To download a specific version of an APK (possible for APKPure or F-Droid), use the `@version`
-//! convention:
+//! To download a specific version of an APK, use the `@version` convention. For Google Play,
+//! the version is the app's numeric version code:
 //!
 //! ```shell
-//! apkeep -a com.instagram.android@1.2.3 .
+//! apkeep -a com.instagram.android@123456789 -e 'someone@gmail.com' -t aas_token .
+//! ```
+//!
+//! For F-Droid and APKPure, it is the version name:
+//!
+//! ```shell
+//! apkeep -a org.mozilla.fennec_fdroid@1.2.3 -d f-droid .
 //! ```
 //!
 //! Or, to list what versions are available, use `-l`:
